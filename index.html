@@ -54,7 +54,7 @@ main{max-width:1100px;margin:auto;padding:10px 14px 48px;display:grid;gap:30px}
 #board .t{border-top:3px solid #2b1433}#board .l{border-left:3px solid #2b1433}
 #board svg{width:86%;height:86%;grid-area:1/1;pointer-events:none}
 #board .k svg{animation:in .18s ease-out}
-#board .a svg{opacity:.38}
+#board .a svg{opacity:.38}#board .f svg{opacity:.45}#board .f::before{content:"";position:absolute;inset:9%;border:2px dashed #2b1433a0;border-radius:22%}
 #board .bad{background:repeating-linear-gradient(45deg,#b92f22 0 5px,#d9685c 5px 10px)}
 #board.h button{filter:brightness(.62) saturate(.6)}#board.h .s,#board.h .g{filter:none}
 #board .g::after{content:"";position:absolute;inset:2px;border:4px solid #b92f22;border-radius:7px;box-shadow:inset 0 0 0 2px #fff6f1}
@@ -106,7 +106,10 @@ ul{margin:10px 0 0;padding-left:20px}
 <section><h2>Código do tabuleiro</h2><p style="margin-top:6px">O mesmo código gera sempre o mesmo tabuleiro. Serve para repetir ou desafiar alguém.</p>
 <form id="byc" style="margin-top:10px"><div class="row"><input id="code" aria-label="Código do tabuleiro" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8"><button id="copy" type="button">Copiar</button><button id="open">Abrir</button></div><button id="dare" type="button" class="go">Desafiar um amigo</button><p id="cmsg" aria-live="polite"></p></form></section>
 <section><h2>Ranking</h2><div class="seg two" style="margin-top:12px"><label><input type="radio" name="view" id="view-all" value="all" checked><span>Todos</span></label><label><input type="radio" name="view" id="view-same" value="same"><span id="same">Este formato</span></label></div><div id="rank"></div></section>
-<section><h2>Como pontua</h2><p style="margin-top:6px">A assertividade começa em 100% e cai a cada deslize. Os erros só aparecem no fim, para não entregar a solução.</p><table><tbody id="costs"></tbody></table><p style="margin-top:12px">Os pontos crescem com o tamanho e o nível, e multiplicam assertividade por rapidez. Corrigir um erro não custa de novo.</p><p style="margin-top:8px">Três coroas: 95% ou mais, dentro da meta de tempo. Duas: 80% ou mais. Uma: tabuleiro resolvido.</p></section>
+<section><h2>Como pontua</h2><p style="margin-top:6px">A assertividade começa em 100% e cai a cada deslize. Os erros só aparecem no fim, para não entregar a solução.</p><table><tbody id="costs"></tbody></table><p style="margin-top:12px">Corrigir um erro não custa de novo.</p>
+<p style="margin-top:14px"><b>Visão: até +75% nos pontos.</b> A cada rei certo, contam as outras casas da linha, da coluna ou do reino dele, a que estiver mais marcada:</p><table><tbody><tr><th>Casa em branco, você enxergou sem marcar</th><td>3</td></tr><tr><th>X marcado por você</th><td>1</td></tr><tr><th>X automático ou de dica</th><td>0</td></tr></tbody></table>
+<p style="margin-top:12px">Apagar um X antes de pôr o rei não aumenta a visão. Reis provisórios não contam para nada.</p>
+<p style="margin-top:12px">Os pontos crescem com o tamanho e o nível, e multiplicam assertividade, rapidez e visão.</p><p style="margin-top:8px">Três coroas: 95% ou mais, dentro da meta de tempo. Duas: 80% ou mais. Uma: tabuleiro resolvido.</p></section>
 <section><h2>Melhores tempos</h2><div id="recs"></div></section>
 <section><h2>Levar meus dados</h2><p style="margin-top:6px">Copie aqui, abra o Reinos em outro aparelho e cole lá. O ranking e os tempos se juntam, nada é apagado.</p>
 <form id="mv" style="margin-top:10px"><button id="exp" type="button">Copiar meu ranking</button><div class="row" style="grid-template-columns:minmax(0,1fr) auto"><input id="data" class="fld" aria-label="Colar ranking copiado" placeholder="Cole aqui" autocomplete="off" spellcheck="false"><button id="imp">Juntar</button></div><p id="mmsg" aria-live="polite"></p></form></section>
@@ -240,7 +243,7 @@ async function start(n,lv,code){
   if(id!==busy)return;
   if(!g){$('wait').hidden=!!S;$('cmsg').textContent='Esse código não gera um tabuleiro válido.';return}
   note=g.lv<g.ask?`A lógica deste saiu ${LV[g.lv]}, um pouco abaixo do pedido.`:'';
-  S={g,m:Array(n*n).fill(0),u:[],r:[],t:0,h:0,e:0,done:'',p:{k:0,x:0,b:0},el:[]};mount();prepare()}
+  S={g,m:Array(n*n).fill(0),u:[],r:[],t:0,h:0,e:0,done:'',p:{k:0,x:0,b:0},el:[],w:Array(n*n).fill(0),kv:{},f:[]};mount();prepare()}
 
 function colors(g){const R=E.rng('cor'+g.code+g.n),rgb=PAL.map(p=>[1,3,5].map(i=>parseInt(p[1].slice(i,i+2),16))),pairs=new Set();
   g.reg.forEach((a,i)=>E.near(g.n,i).forEach(j=>{const b=g.reg[j];if(a<b)pairs.add(a*16+b)}));
@@ -248,82 +251,96 @@ function colors(g){const R=E.rng('cor'+g.code+g.n),rgb=PAL.map(p=>[1,3,5].map(i=
     let s=1e9;for(const q of pairs){const a=rgb[o[q>>4]],b=rgb[o[q&15]];s=Math.min(s,Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]))}if(s>bs){bs=s;best=o}}
   return best.map(i=>PAL[i])}
 
-function mount(){const{g}=S,n=g.n;M=E.model(n,g.reg);M.col=colors(g);over=S.done;hint=null;
+function mount(){const{g}=S,n=g.n;M=E.model(n,g.reg);M.col=colors(g);over=S.done;hint=null;for(const i of kings())if(S.g.sol.includes(i))S.kv[i]??=see(i);
   $('board').className='';$('board').style.gridTemplate=`repeat(${n},minmax(0,1fr))/repeat(${n},minmax(0,1fr))`;
   $('board').innerHTML=g.reg.map((q,i)=>{const r=i/n|0,c=i%n;return`<button type="button" tabindex="${i?-1:0}" data-c="${(r&&g.reg[i-n]!==q?'t ':'')+(c&&g.reg[i-1]!==q?'l ':'')}" style="--c:${M.col[q][1]};--r:${r}"></button>`}).join('');
   cells=[...$('board').children];cells.forEach(b=>b.v='');$('wait').hidden=true;$('code').value=full(g);$('cmsg').textContent='';T=null;records();paint()}
 
 const blind=()=>S.g.ask===4,rank=()=>S.g.ask===4?4:S.g.lv;
+const ghost=i=>!over&&!blind()&&S.f.includes(i);
 const kings=()=>S.m.flatMap((v,i)=>v===2?[i]:[]);
 function paint(){const n=S.g.n,K=kings(),at=new Uint8Array(n*n),bad=new Set();
   for(const k of K)for(let j=0;j<n*n;j++)if(M.A[k][j]){at[j]=1;if(S.m[j]===2)bad.add(k)}
-  cells.forEach((b,i)=>{const v=S.m[i],a=!v&&cfg.auto&&!blind()&&at[i],p=v===2?cfg.piece:v||a?'x':'';
-    if(b.v!==p){b.v=p;b.innerHTML=p?`<svg><use href="#p-${p}"/></svg>`:''}
-    b.className=b.dataset.c+(v===2?'k ':'')+(a?'a ':'')+(cfg.conf&&bad.has(i)?'bad ':'')+(hint&&hint.src.includes(i)?'s ':'')+(hint&&hint.x.includes(i)?'g':'');
-    b.ariaLabel=`Linha ${(i/n|0)+1}, coluna ${i%n+1}, reino ${M.col[S.g.reg[i]][0]}, ${v===2?'rei':p?'X':'vazia'}`});
+  cells.forEach((b,i)=>{const v=S.m[i],a=!v&&cfg.auto&&!blind()&&at[i],gh=!v&&!a&&ghost(i),p=v===2?cfg.piece:v||a?'x':gh?'?'+cfg.piece:'';if(a)S.w[i]||=2;
+    if(b.v!==p){b.v=p;b.innerHTML=p?`<svg><use href="#p-${p.replace('?','')}"/></svg>`:''}
+    b.className=b.dataset.c+(v===2?'k ':'')+(a?'a ':'')+(gh?'f ':'')+(cfg.conf&&bad.has(i)?'bad ':'')+(hint&&hint.src.includes(i)?'s ':'')+(hint&&hint.x.includes(i)?'g':'');
+    b.ariaLabel=`Linha ${(i/n|0)+1}, coluna ${i%n+1}, reino ${M.col[S.g.reg[i]][0]}, ${v===2?'rei':gh?'rei provisório':p?'X':'vazia'}`});
   $('board').classList.toggle('h',!!hint);$('board').classList.toggle('win',over==='win');
   $('what').textContent=`${n}×${n} ${LV[rank()]}, ${K.length} de ${n}`;
   $('lives').textContent=cfg.three?`Erros: ${S.e} de 3`:'';
-  $('undo').disabled=!S.u.length||!!over;$('redo').disabled=!S.r.length||!!over;$('hint').disabled=!!over;$('clear').disabled=!S.m.some(Boolean)&&!over;
+  $('undo').disabled=!S.u.length||!!over;$('redo').disabled=!S.r.length||!!over;$('hint').disabled=!!over;$('clear').disabled=!S.m.some(Boolean)&&!S.f.length&&!over;
   clock();talk();store('reinos.game',S)}
 const clock=()=>$('clock').textContent=cfg.time&&S?fmt(S.t):'';
 
 const memo=()=>blind()&&hint&&hint.ch.every(c=>c[1]===1); // no Extremo a dedução não vira marca
 function talk(){const m=$('msg');let h;
   if(over==='win'){const z=S.end;h=z?`<p class="sum"><span class="cr" role="img" aria-label="${z.c} de 3 coroas">${[1,2,3].map(i=>`<svg class="${i>z.c?'off':''}"><use href="#p-coroa"/></svg>`).join('')}</span><b>${pt(z.p)} pontos</b></p>
-    <p>Tempo ${fmt(z.t)}, meta ${fmt(goal(z.n,z.l))}. Assertividade ${z.a}%${COST.some(c=>lost(c[0]))?': '+COST.filter(c=>lost(c[0])).map(c=>`${lost(c[0])} ${c[lost(c[0])>1?3:2]} (−${c[1]*lost(c[0])})`).join(', '):', sem nenhum erro'}.</p>
+    <p>Tempo ${fmt(z.t)}, meta ${fmt(goal(z.n,z.l))}. Assertividade ${z.a}%${COST.some(c=>lost(c[0]))?': '+COST.filter(c=>lost(c[0])).map(c=>`${lost(c[0])} ${c[lost(c[0])>1?3:2]} (−${c[1]*lost(c[0])})`).join(', '):', sem nenhum erro'}.</p>${z.v==null?'':`
+    <p>Visão ${z.v}%: bônus de +${Math.round(z.v*EXTRA)}% nos pontos.</p>`}
     <p>${z.rep?'Tabuleiro repetido, fora do ranking.':`${z.pos}º lugar no seu ranking.${S.best?' Melhor tempo neste formato.':''}`}</p>`:`<p><b>Reinos em paz em ${fmt(S.t)}.</b></p>`;h+='<div><button class="go" data-a="next">Próximo tabuleiro</button></div>'}
   else if(over==='lost')h='<p><b>Três erros: a coroa caiu.</b> Ao tentar de novo, o tempo e as penalidades continuam valendo.</p><div><button class="go" data-a="again">Tentar de novo</button><button data-a="next">Outro tabuleiro</button></div>';
   else if(hint)h=`<p>${hint.text}</p><div><button class="go" data-a="apply">${memo()?'Guardar e ver a próxima':'Aplicar'}</button><button data-a="close">Fechar</button></div>`;
-  else h=`<p>${note||(blind()?'Extremo: sem marcações. Dois toques rápidos põem o rei, um toque tira.':'Um toque marca X, outro desmarca. Dois toques rápidos põem o rei. Arraste para marcar várias casas.')}</p>`;
+  else if(S.f.some(i=>cells[i].v[0]==='?'))h=`<p>${note||'Reis provisórios não contam nos pontos.'}</p><div><button data-a="unghost">Limpar provisórios</button></div>`;
+  else h=`<p>${note||(blind()?'Extremo: sem marcações. Dois toques rápidos põem o rei, um toque tira.':'Um toque marca X, outro desmarca. Dois toques rápidos põem o rei. Arraste para marcar várias casas. Segure para um rei provisório.')}</p>`;
   if(m.h!==h){m.h=h;m.innerHTML=h}}
 
 // Assertividade: começa em 100% e perde pontos por erro, por voltar atrás e por dica
 const COST=[['k',8,'rei errado','reis errados'],['x',5,'X em casa de rei','X em casas de rei'],['b',2,'volta atrás','voltas atrás'],['h',10,'dica','dicas']];
 const lost=k=>k==='h'?S.h:S.p[k],acc=()=>Math.max(0,100-COST.reduce((a,c)=>a+c[1]*lost(c[0]),0));
 const goal=(n,l)=>Math.round(n*n*[0,1.2,2.5,4,9][l]/5)*5;
-const points=(n,l,a,t)=>Math.round(n*n*10*[0,1,1.6,2.5,5][l]*a/100*2*goal(n,l)/(goal(n,l)+t));
+const points=(n,l,a,t,v)=>Math.round(n*n*10*[0,1,1.6,2.5,5][l]*a/100*2*goal(n,l)/(goal(n,l)+t)*(1+EXTRA*v));
 const pt=x=>x.toLocaleString('pt-BR');
+// Visão: ao acertar um rei, olha as outras casas da linha, da coluna e do reino dele e fica com a unidade mais marcada.
+// Casa em branco vale 3, X seu vale 1, X automático ou de dica vale 0. S.w guarda quem marcou primeiro (1 pessoa, 2 jogo),
+// mesmo que o X seja apagado depois, para não valer a pena limpar antes de pôr o rei.
+const PESO=[3,1,0],EXTRA=.75;
+const see=i=>Math.min(...E.of(M,i).map(u=>{const o=M.U[u].filter(j=>j!==i);return o.length?o.reduce((a,j)=>a+PESO[S.w[j]],0)/(3*o.length):0}));
+const vision=()=>S.g.sol.reduce((a,i)=>a+(S.kv[i]||0),0)/S.g.n;
 function charge(ch){let b=0;for(const[i,o,v]of ch){const ok=S.g.sol.includes(i);if(v===2&&!ok)S.p.k++;if(v===1&&ok)S.p.x++;if(!v&&(o===2&&ok||o===1&&!ok))b=1}S.p.b+=b}
 function commit(ch,free){ch=ch.filter(([i,v])=>S.m[i]!==v);if(!ch.length||over)return;
-  const mv=ch.map(([i,v])=>[i,S.m[i],v]);S.u.push(mv);if(!free)charge(mv);S.r=[];hint=null;note='';for(const[i,v]of ch)S.m[i]=v;
-  if(cfg.three){const w=ch.find(([i,v])=>v===2&&!S.g.sol.includes(i));if(w){S.e++;S.m[w[0]]=blind()?0:1;S.u.pop();note=blind()?'Aí não cabe um rei.':'Aí não cabe um rei. A casa virou X.';if(S.e>=3)S.done=over='lost'}}
+  const mv=ch.map(([i,v])=>[i,S.m[i],v]);S.u.push(mv);if(!free)charge(mv);S.r=[];hint=null;note='';
+  for(const[i,v]of ch){if(v===2&&S.g.sol.includes(i)&&S.kv[i]==null)S.kv[i]=free?0:see(i);if(v===2)S.f=S.f.filter(j=>j!==i)}
+  for(const[i,v]of ch){S.m[i]=v;if(v===1&&!S.w[i])S.w[i]=free?2:1}
+  if(cfg.three){const w=ch.find(([i,v])=>v===2&&!S.g.sol.includes(i));if(w){S.e++;S.m[w[0]]=blind()?0:1;S.w[w[0]]||=2;S.u.pop();note=blind()?'Aí não cabe um rei.':'Aí não cabe um rei. A casa virou X.';if(S.e>=3)S.done=over='lost'}}
   check();paint()}
 function check(){const K=kings(),g=S.g;if(K.length!==g.n||K.some(a=>K.some(b=>M.A[a][b])))return;
-  S.done=over='win';const l=rank(),k=key(g.n,l),r=rec[k]||{c:0,b:null},a=acc(),id=full(g),rep=top10.some(e=>e.id===id);r.c++;
+  S.done=over='win';const l=rank(),k=key(g.n,l),r=rec[k]||{c:0,b:null},a=acc(),v=Math.round(vision()*100),id=full(g),rep=top10.some(e=>e.id===id);r.c++;
   if(!rep&&!S.h&&(r.b===null||S.t<r.b)){r.b=S.t;S.best=true}rec[k]=r;store('reinos.rec',rec);
-  S.end={id,n:g.n,l,a,t:S.t,p:points(g.n,l,a,S.t),rep};S.end.c=a>=95&&S.t<=goal(g.n,l)?3:a>=80?2:1;
+  S.end={id,n:g.n,l,a,t:S.t,v,p:points(g.n,l,a,S.t,v/100),rep};S.end.c=a>=95&&S.t<=goal(g.n,l)?3:a>=80?2:1;
   if(!rep){top10.push(S.end);top10.sort((x,y)=>y.p-x.p);top10.length=Math.min(top10.length,400);store('reinos.rank',top10);S.end.pos=top10.findIndex(e=>e.id===id)+1}records()}
 // Um toque marca ou desmarca; dois toques rápidos põem o rei, sem cobrar o toque intermediário
 let T=null;
 function tap(i){const now=performance.now(),q=T;
-  if(q&&q.i===i&&now-q.at<330){T=null;if(q.was===2)return;S.m=q.m;S.u=q.u;S.r=q.r;S.p=q.p;commit([[i,2]]);return}
-  T={i,at:now,was:S.m[i],m:[...S.m],u:[...S.u],r:S.r,p:{...S.p}};mark(i)}
-const mark=i=>{if(S.m[i])commit([[i,0]]);else if(!blind()&&!cells[i].v)commit([[i,1]])};
+  if(q&&q.i===i&&now-q.at<330){T=null;if(q.was===2)return;S.m=q.m;S.u=q.u;S.r=q.r;S.p=q.p;S.w=q.w;S.f=q.f;commit([[i,2]]);return}
+  T={i,at:now,was:S.m[i],m:[...S.m],u:[...S.u],r:S.r,p:{...S.p},w:[...S.w],f:[...S.f]};mark(i)}
+// Segurar põe ou tira um rei provisório; ele não entra no histórico nem na pontuação
+function hold(i){if(S.m[i]||blind()||cells[i].v==='x')return;S.f=S.f.includes(i)?S.f.filter(j=>j!==i):[...S.f,i];T=null;hint=null;note='';navigator.vibrate?.(15);paint()}
+const mark=i=>{if(ghost(i)&&cells[i].v[0]==='?'){S.f=S.f.filter(j=>j!==i);paint()}else if(S.m[i])commit([[i,0]]);else if(!blind()&&!cells[i].v)commit([[i,1]])};
 const king=i=>commit([[i,S.m[i]===2?0:2]]);
 
 // Toque, arraste e teclado
-let D=null;const B=$('board');
+let D=null,H=0;const B=$('board');
 const hit=e=>{const r=B.getBoundingClientRect(),n=S.g.n,c=(e.clientX-r.left)/r.width*n|0,q=(e.clientY-r.top)/r.height*n|0;return e.clientX<r.left||e.clientY<r.top||c>=n||q>=n?-1:q*n+c};
 const live=()=>S&&!over&&$('wait').hidden;
 B.addEventListener('pointerdown',e=>{if(!live()||!e.isPrimary)return;const i=hit(e);if(i<0)return;if(e.button===2){king(i);return}if(e.button)return;
-  if(blind()&&S.m[i]===0){D={i,last:i,still:true};return}D={i,last:i,moved:false,to:S.m[i]===1?0:1,from:S.m[i],ch:new Map()};try{B.setPointerCapture(e.pointerId)}catch{}});
+  if(blind()&&S.m[i]===0){D={i,last:i,still:true};return}D={i,last:i,moved:false,to:S.m[i]===1?0:1,from:S.m[i],ch:new Map()};clearTimeout(H);H=setTimeout(()=>{if(D&&!D.moved&&live()){D=null;hold(i)}},420);try{B.setPointerCapture(e.pointerId)}catch{}});
 B.addEventListener('pointermove',e=>{if(!D||D.still||!e.isPrimary)return;const i=hit(e);if(i<0||i===D.last)return;
-  if(!D.moved){D.moved=true;drag(D.i)}
+  if(!D.moved){D.moved=true;clearTimeout(H);drag(D.i)}
   const n=S.g.n;let r=D.last/n|0,c=D.last%n;const R=i/n|0,C=i%n;while(r!==R||c!==C){r+=Math.sign(R-r);c+=Math.sign(C-c);drag(r*n+c)}D.last=i});
 function drag(i){if(D.from===2||D.ch.has(i)||S.m[i]===2||S.m[i]===D.to||D.to&&cells[i].v)return;D.ch.set(i,D.to);cells[i].v=D.to?'x':'';cells[i].innerHTML=D.to?'<svg><use href="#p-x"/></svg>':''}
-B.addEventListener('pointerup',e=>{if(!D||!e.isPrimary)return;const d=D;D=null;if(d.moved){commit([...d.ch]);paint()}else tap(d.i)});
-B.addEventListener('pointercancel',()=>{D=null;if(S){cells.forEach(b=>b.v='?');paint()}});
+B.addEventListener('pointerup',e=>{clearTimeout(H);if(!D||!e.isPrimary)return;const d=D;D=null;if(d.moved){commit([...d.ch]);paint()}else tap(d.i)});
+B.addEventListener('pointercancel',()=>{clearTimeout(H);D=null;if(S){cells.forEach(b=>b.v='?');paint()}});
 B.addEventListener('contextmenu',e=>e.preventDefault());
 B.addEventListener('keydown',e=>{const i=cells.indexOf(document.activeElement);if(i<0)return;const n=S.g.n,go={ArrowUp:i>=n?i-n:i,ArrowDown:i<n*n-n?i+n:i,ArrowLeft:i%n?i-1:i,ArrowRight:i%n<n-1?i+1:i}[e.key];
+  if(e.key.toLowerCase()==='p'&&live()&&!e.repeat){hold(i);e.preventDefault();return}
   if(go!=null){cells[i].tabIndex=-1;cells[go].tabIndex=0;cells[go].focus()}else if(e.key===' '||e.key==='Enter'||e.key.toLowerCase()==='r'&&!e.ctrlKey&&!e.metaKey){if(live()&&!e.repeat)e.key===' '?mark(i):king(i)}else return;e.preventDefault()});
 B.addEventListener('click',e=>{if(e.detail===0&&live()){const i=cells.indexOf(e.target.closest('button'));if(i>=0)tap(i)}});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&e.target.tagName!=='INPUT'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}});
 
 function back(a,b,k){const c=a.pop();if(!c)return;b.push(c);charge(c.map(q=>[q[0],S.m[q[0]],q[k]]));for(const q of c)S.m[q[0]]=q[k];hint=null;note='';check();paint()}
 $('undo').onclick=()=>back(S.u,S.r,1);$('redo').onclick=()=>back(S.r,S.u,2);
-$('clear').onclick=()=>{if(!S)return;if(over)again();else commit(S.m.map((_,i)=>[i,0]))};
-function again(){const won=over==='win';Object.assign(S,{m:S.m.map(()=>0),u:[],r:[],e:0,done:'',best:false,end:null});if(won)Object.assign(S,{t:0,h:0,p:{k:0,x:0,b:0},el:[]});T=null;over='';hint=null;note='';paint()}
+$('clear').onclick=()=>{if(!S)return;if(over)return again();S.f=[];if(!S.m.some(Boolean))paint();else commit(S.m.map((_,i)=>[i,0]))};
+function again(){const won=over==='win';Object.assign(S,{m:S.m.map(()=>0),u:[],r:[],e:0,done:'',best:false,end:null});S.f=[];if(won)Object.assign(S,{t:0,h:0,p:{k:0,x:0,b:0},el:[],w:S.m.map(()=>0),kv:{}});T=null;over='';hint=null;note='';paint()}
 
 // Dicas: a próxima dedução a partir do que já está no tabuleiro
 const isR=u=>u>=2*S.g.n,num=u=>u%S.g.n+1;
@@ -343,8 +360,9 @@ function think(){const g=S.g,wk=S.m.findIndex((v,i)=>v===2&&!g.sol.includes(i)),
   if(q.t==='touch')return{x:q.x,src:q.src,ch,text:`Onde quer que fique o rei ${de(q.u)}, ele bloqueia ${q.x.length>1?'as casas marcadas':'a casa marcada'}.`};
   if(q.t==='group')return{x:q.x,src:q.src,ch,text:`${cap(plural(q.us))} só têm casas livres em ${q.k} lugares: ${plural(q.vs)}. Os reis de lá já têm dono, então as outras casas ${blind()?'ficam descartadas':'levam X'}.`};
   return{x:q.x,src:[...q.src,...M.U[q.u]],ch,text:`Suponha um rei na casa marcada. ${q.len?`Seguindo ${q.len>1?`as ${q.len} jogadas forçadas`:'a jogada forçada'}, `:'Assim, '}${art(q.u)} ficaria sem casa livre. Logo, ${blind()?'ela fica descartada':'ali vai X'}.`}}
-$('hint').onclick=()=>{if(!live())return;if(!hint)S.h++;hint=think();paint()};
-$('msg').onclick=e=>{const a=e.target.dataset.a;if(a==='apply'&&hint){if(memo()){S.el.push(...hint.x);S.h++;hint=think();paint()}else commit(hint.ch,true)}else if(a==='close'){hint=null;paint()}else if(a==='again')again();else if(a==='next')start(cfg.n,cfg.lv)};
+function ask(){S.h++;hint=think();for(const[i,v]of hint.ch){if(v===1)S.w[i]||=2;if(v===2)S.kv[i]??=0}paint()}
+$('hint').onclick=()=>{if(live()&&!hint)ask()};
+$('msg').onclick=e=>{const a=e.target.dataset.a;if(a==='apply'&&hint){if(memo()){S.el.push(...hint.x);ask()}else commit(hint.ch,true)}else if(a==='close'){hint=null;paint()}else if(a==='unghost'){S.f=[];T=null;note='';paint()}else if(a==='again')again();else if(a==='next')start(cfg.n,cfg.lv)};
 
 // Ajustes
 const seg=(box,name,o,cur)=>$(box).innerHTML=o.map(([v,t])=>`<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}" ${String(v)===String(cur)?'checked':''}><span>${t}</span></label>`).join('');
@@ -372,7 +390,7 @@ $('exp').onclick=async()=>{const s=JSON.stringify({reinos:1,rank:top10,rec});$('
 $('mv').onsubmit=e=>{e.preventDefault();let d;try{d=JSON.parse($('data').value)}catch{}
   if(!d||d.reinos!==1||!Array.isArray(d.rank)){$('mmsg').textContent='Não reconheci esses dados. Copie de novo no outro aparelho.';return}
   const I=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;let k=0;
-  for(const q of d.rank)if(q&&/^\d{1,2}[FMDE]-[A-Z0-9]{4}$/.test(q.id)&&I(q.n,5,12)&&I(q.l,1,4)&&I(q.a,0,100)&&I(q.t,0,1e7)&&I(q.p,0,1e6)&&!top10.some(x=>x.id===q.id)){top10.push({id:q.id,n:q.n,l:q.l,a:q.a,t:q.t,p:q.p,c:I(q.c,1,3)?q.c:1,rep:false});k++}
+  for(const q of d.rank)if(q&&/^\d{1,2}[FMDE]-[A-Z0-9]{4}$/.test(q.id)&&I(q.n,5,12)&&I(q.l,1,4)&&I(q.a,0,100)&&I(q.t,0,1e7)&&I(q.p,0,1e6)&&!top10.some(x=>x.id===q.id)){top10.push({id:q.id,n:q.n,l:q.l,a:q.a,t:q.t,p:q.p,...(I(q.v,0,100)?{v:q.v}:{}),c:I(q.c,1,3)?q.c:1,rep:false});k++}
   top10.sort((x,y)=>y.p-x.p);top10.length=Math.min(top10.length,400);
   for(let n=5;n<13;n++)for(let l=1;l<5;l++){const o=d.rec?.[key(n,l)];if(!o||!I(o.c,1,1e6))continue;const r=rec[key(n,l)]||{c:0,b:null};r.c=Math.max(r.c,o.c);if(I(o.b,0,1e7)&&(r.b===null||o.b<r.b))r.b=o.b;rec[key(n,l)]=r}
   store('reinos.rank',top10);store('reinos.rec',rec);records();$('data').value='';$('mmsg').textContent=k?`${k} ${k>1?'partidas entraram':'partida entrou'} no ranking.`:'Tudo isso já estava aqui.'};
@@ -389,7 +407,7 @@ $('dare').onclick=async()=>{if(!S)return;const url=location.origin+location.path
 if(matchMedia('(display-mode:standalone)').matches||navigator.standalone)$('inst').hidden=true;
 if('serviceWorker'in navigator){navigator.serviceWorker.register('sw.js').catch(()=>{});navigator.serviceWorker.ready.then(()=>$('off').textContent='Este aparelho já está pronto para jogar sem internet.')}
 navigator.storage?.persist?.().catch(()=>{});
-function boot(d){const s=d?.g?d:load('reinos.game',null);tip();records();if(s?.g?.reg&&s.m?.length===s.g.n**2){S=s;if(fromLink())return;S.p??={k:0,x:0,b:0};S.el??=[];if(blind()){S.m=S.m.map(v=>v===2?2:0);S.u=[];S.r=[]}mount();prepare()}else if(!fromLink())start(cfg.n,cfg.lv)}
+function boot(d){const s=d?.g?d:load('reinos.game',null);tip();records();if(s?.g?.reg&&s.m?.length===s.g.n**2){S=s;if(fromLink())return;S.p??={k:0,x:0,b:0};S.el??=[];S.w??=S.m.map(v=>v===1?1:0);S.kv??={};S.f??=[];if(blind()){S.m=S.m.map(v=>v===2?2:0);S.u=[];S.r=[]}mount();prepare()}else if(!fromLink())start(cfg.n,cfg.lv)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
 if(hot?.ready)hot.ready(boot);else boot(hot?.data);
 }</script></body></html>
